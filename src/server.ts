@@ -19,7 +19,8 @@ import { runSheetSyncToSupabase } from "./sync";
 import { loadTrackedTraders } from "./trader-registry";
 import { SignalMarketType, SignalTraderRunRecord } from "./types";
 import { loadDurableOpenOrderDashboard } from "./open-order-storage";
-import { fullScanConfigured, getFullScanStatus, startFullScan } from "./full-scan-control";
+import { fullScanConfigured, getFullScanStatus, startFallbackFullScan, startFullScan } from "./full-scan-control";
+import { checkDailySnapshots } from "./signal-daily-guard";
 
 dotenv.config();
 
@@ -537,6 +538,41 @@ app.get("/api/atlas-status", async (req, res) => {
     res.status(503).set("Cache-Control", "no-store").json({ product: "cex", snapshotState: "unavailable" });
   } finally {
     storage.close();
+  }
+});
+
+app.get("/api/cron/cex-scan-fallback", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const secret = process.env.CRON_SECRET;
+  if (!secret || !credentialsMatch(req.get("authorization") || "", `Bearer ${secret}`)) {
+    res.sendStatus(401);
+    return;
+  }
+  // Express also matches HEAD requests to GET handlers.
+  if (req.method !== "GET") {
+    res.set("Allow", "GET").sendStatus(405);
+    return;
+  }
+
+  try {
+    const { shouldRun } = await checkDailySnapshots();
+    if (!shouldRun) {
+      res.json({ outcome: "snapshot-complete" });
+      return;
+    }
+
+    const result = await startFallbackFullScan();
+    const outcome = "alreadyRunning" in result && result.alreadyRunning
+      ? "already-running"
+      : result.pending ? "awaiting-github" : "dispatched";
+    res.status(outcome === "already-running" ? 200 : 202).json({
+      outcome,
+      runId: result.run?.id ?? null,
+      requestId: result.requestId,
+    });
+  } catch (error) {
+    console.error("CEX scan fallback failed:", (error as Error).message);
+    res.status(503).json({ outcome: "unavailable" });
   }
 });
 

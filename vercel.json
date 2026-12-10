@@ -8,6 +8,12 @@
       "maxDuration": 60
     }
   },
+  "crons": [
+    {
+      "path": "/api/cron/cex-scan-fallback",
+      "schedule": "0 22 * * *"
+    }
+  ],
   "routes": [
     {
       "src": "/(.*)",

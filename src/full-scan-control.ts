@@ -72,7 +72,7 @@ export async function getFullScanStatus(runId?: string, requestId?: string) {
   return { run: null, progress: null, phase: requestId ? "Waiting for GitHub to acknowledge the request" : "Ready", pending: Boolean(requestId), requestId };
 }
 
-async function dispatch() {
+async function dispatch(onlyIfMissing = false) {
   // Reuse manual or scheduled work already queued/running in the shared workflow.
   const active = (await listRuns()).find((run) => run.status !== "completed");
   if (active) return { ...await describeRun(active), alreadyRunning: true };
@@ -82,7 +82,11 @@ async function dispatch() {
   try {
     response = await github(`workflows/${workflow}/dispatches`, {
       ref: "main", return_run_details: true,
-      inputs: { scan_request_id: requestId, scan_requested_at: requestedAt },
+      inputs: {
+        scan_request_id: requestId,
+        scan_requested_at: requestedAt,
+        ...(onlyIfMissing ? { only_if_missing: true } : {}),
+      },
     });
   } catch (error) {
     // A lost response can follow a successful dispatch. Preserve its identity so
@@ -102,6 +106,10 @@ async function dispatch() {
     }, progress: null, requestId, requestedAt, pending: false, phase: "Queued on GitHub Actions" };
   }
   return { run: null, progress: null, requestId, requestedAt, pending: true, phase: "Waiting for GitHub to acknowledge the request" };
+}
+
+export function startFallbackFullScan() {
+  return dispatch(true);
 }
 
 export function startFullScan(): Promise<unknown> {
