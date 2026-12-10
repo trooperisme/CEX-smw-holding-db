@@ -106,7 +106,7 @@ jobs:
           SPOT_HOLDING_CONCURRENCY: ${{ vars.SPOT_HOLDING_CONCURRENCY || '4' }}
           SPOT_HOLDING_MIN_USD: ${{ vars.SPOT_HOLDING_MIN_USD || '333' }}
           SPOT_HOLDING_CACHE_TTL_HOURS: ${{ vars.SPOT_HOLDING_CACHE_TTL_HOURS || '6' }}
-          SPOT_HOLDING_FORCE_REFETCH: ${{ inputs.scan_request_id != '' && '1' || '0' }}
+          SPOT_HOLDING_FORCE_REFETCH: ${{ inputs.scan_request_id != '' && !inputs.only_if_missing && '1' || '0' }}
           HYPERLIQUID_OPEN_ORDERS_CONCURRENCY: ${{ vars.HYPERLIQUID_OPEN_ORDERS_CONCURRENCY || '6' }}
           HYPERLIQUID_OPEN_ORDERS_MIN_INTERVAL_MS: ${{ vars.HYPERLIQUID_OPEN_ORDERS_MIN_INTERVAL_MS || '1500' }}
         run: npm run signals:scheduled
