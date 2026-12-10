@@ -121,7 +121,7 @@ Scheduled refresh:
 - It has a primary window at `19:17 UTC` (02:17 GMT+7 the next day) and a backup at `23:47 UTC` (06:47 GMT+7 the next day). The backup skips a full scan when all three snapshot types have succeeded for the Vietnam calendar day. GitHub may delay scheduled jobs; use `workflow_dispatch` when an additional intraday refresh is needed.
 - The worker writes a new snapshot through the same Firecrawl pipeline as the dashboard.
 - The dashboard keeps the newest successful snapshot published while a new snapshot is running or fails, and labels it with its capture time. It is a scheduled snapshot, not a live position feed.
-- GitHub Actions is the only production scheduler; do not add a second scheduler.
+- A production Vercel cron checks snapshot coverage during the 05:00 Vietnam hour. If coverage is incomplete, it reuses an active GitHub scan or requests a guarded run through `workflow_dispatch`. GitHub Actions performs the scan.
 
 ### GitHub Actions scheduler
 
@@ -129,7 +129,9 @@ The scheduled refresh runs from GitHub Actions using
 `.github/workflows/cex-scheduled-refresh.yml`. It schedules a primary run at
 `19:17 UTC` (02:17 GMT+7 the next day) and a backup at `23:47 UTC` (06:47
 GMT+7 the next day). The daily guard checks successful signal, spot, and
-open-order snapshots before either scheduled run starts a full scan. Use
+open-order snapshots before either scheduled run or the Vercel fallback starts a
+full scan. The Vercel endpoint uses the production `CRON_SECRET` for cron
+authentication and the dashboard's `SCAN_GITHUB_TOKEN` to dispatch the workflow. Use
 `workflow_dispatch` for an additional intraday refresh or to retry failed
 signal traders in an existing snapshot.
 

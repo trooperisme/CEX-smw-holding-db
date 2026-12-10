@@ -32,11 +32,15 @@ async function hasSuccessfulSnapshot(table: string, start: string, end: string):
   return Boolean(data?.length);
 }
 
-async function main(): Promise<void> {
-  const { start, end } = vietnamDayWindow(new Date());
+export async function checkDailySnapshots(now = new Date()) {
+  const { start, end } = vietnamDayWindow(now);
   const tables = ["signal_snapshots", "spot_snapshots", "open_order_snapshots"];
   const completed = await Promise.all(tables.map((table) => hasSuccessfulSnapshot(table, start, end)));
-  const shouldRun = !completed.every(Boolean);
+  return { start, end, tables, completed, shouldRun: !completed.every(Boolean) };
+}
+
+async function main(): Promise<void> {
+  const { start, end, tables, completed, shouldRun } = await checkDailySnapshots();
   console.log(`Vietnam day ${start}–${end}: ${tables.map((table, index) => `${table}=${completed[index]}`).join(", ")}; scan=${shouldRun}`);
   const outputPath = process.env.GITHUB_OUTPUT;
   if (outputPath) appendFileSync(outputPath, `should_run=${shouldRun}\n`);

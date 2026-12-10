@@ -3,7 +3,7 @@ run-name: "${{ inputs.sync_registry_only && 'Registry sync' || inputs.resume_sig
 
 on:
   schedule:
-    # UTC: 02:17 and 06:47 GMT+7. A backup retries a missed or incomplete daily scan.
+    # 02:17 and 06:47 Vietnam time. A backup retries a missed or incomplete daily scan.
     - cron: "17 19 * * *"
     - cron: "47 23 * * *"
   workflow_dispatch:
@@ -20,6 +20,11 @@ on:
         default: ""
       sync_registry_only:
         description: Sync the tracked trader registry without starting a scrape
+        type: boolean
+        required: false
+        default: false
+      only_if_missing:
+        description: Skip if all of today's scheduled snapshots already succeeded
         type: boolean
         required: false
         default: false
@@ -68,7 +73,7 @@ jobs:
 
       - name: Check today's completed snapshot
         id: daily_guard
-        if: github.event_name == 'schedule'
+        if: github.event_name == 'schedule' || inputs.only_if_missing
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
@@ -88,7 +93,7 @@ jobs:
         run: npm run signals:recover -- "$RESUME_SIGNAL_SNAPSHOT_ID"
 
       - name: Run scheduled refresh
-        if: ${{ !inputs.sync_registry_only && inputs.resume_signal_snapshot_id == '' && (github.event_name != 'schedule' || steps.daily_guard.outputs.should_run == 'true') }}
+        if: ${{ !inputs.sync_registry_only && inputs.resume_signal_snapshot_id == '' && ((github.event_name != 'schedule' && !inputs.only_if_missing) || steps.daily_guard.outputs.should_run == 'true') }}
         env:
           SCAN_REQUESTED_AT: ${{ inputs.scan_requested_at }}
           FIRECRAWL_API_KEY: ${{ secrets.FIRECRAWL_API_KEY }}
